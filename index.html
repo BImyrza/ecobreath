@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EcoBreath — воздух и погода</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--blue:#0066cc;--blue2:#2997ff;--ink:#1d1d1f;--parch:#f5f5f7;--hair:#e0e0e0;--tile:#1d1d1f;--mute:#6e6e73;
+--g:#a8e05f;--y:#fdd64b;--o:#ff9b57;--r:#fe6a69;--p:#a97abc;--m:#a87383}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.47 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;letter-spacing:-.374px;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button{font:inherit;letter-spacing:inherit;cursor:pointer}
+button:active{transform:scale(.96)}
+:focus-visible{outline:2px solid #0071e3;outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+.tile{padding:72px 0}
+h2{font-size:40px;font-weight:600;line-height:1.1;letter-spacing:-.6px;margin:0 0 8px}
+.tag{font-size:19px;color:var(--mute);margin:0 0 32px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:700px){.tile{padding:48px 0}h2{font-size:30px}}
+</style>
+</head>
+<body>
+
+<style>
+.nav{position:sticky;top:0;z-index:1000;background:rgba(255,255,255,.82);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(0,0,0,.08)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:56px;padding-block:8px}
+.logo{font-size:21px;font-weight:700;letter-spacing:-.3px;display:flex;align-items:center;gap:8px}
+.logo svg{width:26px;height:26px}
+.seg{display:flex;background:var(--parch);border-radius:9999px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--ink);border-radius:9999px;padding:8px 18px;font-size:15px;min-height:38px}
+.seg select{border:0;background:transparent;color:var(--ink);border-radius:9999px;padding:0 12px;font:inherit;font-size:15px;min-height:38px;cursor:pointer;max-width:170px}
+.seg select.on{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12);font-weight:600}
+@media(max-width:620px){.seg{width:100%;flex-wrap:wrap;border-radius:20px}.seg button{flex:1;padding:8px 6px}.seg select{flex:1 1 100%;max-width:none;text-align:center}}
+</style>
+<nav class="nav"><div class="wrap">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9 9 6 14 6 19a10 10 0 0 0 20 0c0-5-3-10-10-16z" fill="#a8e05f"/><path d="M11 20c3 0 6-2 7-6M13 24c4 0 8-3 9-8" stroke="#1d1d1f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>EcoBreath</div>
+  <div class="seg" id="seg" role="group" aria-label="Город"></div>
+</div></nav>
+
+<style>
+.hero{background:var(--parch)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px;align-items:center}
+.upd{font-size:14px;color:var(--mute)}
+.city{font-size:48px;font-weight:600;letter-spacing:-1px;line-height:1.05;margin:4px 0 20px}
+.big{display:flex;align-items:center;gap:22px}
+.ring{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--g);transition:background .4s}
+.ring div{text-align:center;line-height:1}
+.ring b{display:block;font-size:56px;font-weight:700;letter-spacing:-2px}
+.ring span{font-size:13px;font-weight:600;opacity:.75}
+.cat{font-size:26px;font-weight:600;line-height:1.15}
+.main{color:var(--mute);margin-top:6px}
+.advice{margin-top:22px;background:#fff;border-radius:18px;padding:18px 20px;display:flex;gap:14px;align-items:flex-start}
+.advice i{width:10px;height:10px;border-radius:50%;margin-top:8px;flex:none}
+.scale{margin-top:4px}
+.bar6{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;position:relative;margin-top:44px}
+.bar6 div{height:14px}
+.bar6 div:first-child{border-radius:7px 0 0 7px}.bar6 div:last-child{border-radius:0 7px 7px 0}
+.ptr{position:absolute;top:-26px;transform:translateX(-50%);font-size:13px;font-weight:700;background:var(--ink);color:#fff;border-radius:8px;padding:2px 8px;transition:left .5s}
+.ptr::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.lbl{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;font-size:12px;color:var(--mute);margin-top:8px;letter-spacing:-.12px}
+.lbl span b{display:block;color:var(--ink);font-weight:600}
+.pols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:28px}
+.wnow{margin-top:12px;background:#fff;border-radius:18px;padding:14px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.wnow svg{width:56px;height:56px;display:block}
+.wnow b{font-size:32px;font-weight:600;letter-spacing:-1px;line-height:1}
+.wnow small{color:var(--mute);font-size:13px}
+.wst{margin-left:auto;font-size:14px;color:var(--mute);text-align:right;line-height:1.6}
+.pol{background:#fff;border-radius:18px;padding:16px}
+.pol span{font-size:13px;color:var(--mute);display:block}
+.pol b{font-size:24px;font-weight:600}
+.pol small{font-size:12px;color:var(--mute)}
+.pol i{display:block;height:4px;border-radius:2px;margin-top:8px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.ring{width:118px;height:118px}.ring b{font-size:44px}.city{font-size:38px}.pols{grid-template-columns:repeat(2,minmax(0,1fr))}.lbl{font-size:10px}}
+</style>
+<section class="tile hero"><div class="wrap">
+  <div>
+    <div class="upd" id="upd">Загрузка данных...</div>
+    <div class="city" id="cityName">Астана</div>
+    <div class="big">
+      <div class="ring" id="ring"><div><b id="aqi">--</b><span>US AQI</span></div></div>
+      <div><div class="cat" id="cat">—</div><div class="main" id="main"></div></div>
+    </div>
+    <div class="advice"><i id="advDot"></i><div id="adv">Получаем данные о воздухе...</div></div>
+    <div class="wnow"><span id="wIcon"></span><div><b id="wTemp">--°</b><div id="wDesc">Погода загружается...</div><small id="wFeels"></small></div><div class="wst" id="wSt"></div></div>
+  </div>
+  <div class="scale">
+    <div style="font-weight:600">Шкала качества воздуха</div>
+    <div class="bar6" id="bar6"></div>
+    <div class="lbl" id="lbl"></div>
+    <div class="pols" id="pols"></div>
+  </div>
+</div></section>
+
+<style>
+.hours{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.h{flex:none;width:72px;scroll-snap-align:start;text-align:center;border-radius:18px;background:var(--parch);padding:12px 4px;font-size:13px;color:var(--mute)}
+.h svg{width:34px;height:34px;display:block;margin:6px auto}
+.h b{display:block;font-size:19px;font-weight:600;color:var(--ink)}
+.rain{color:var(--blue);font-size:12px}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+#days{border:1px solid var(--hair);border-radius:18px;padding:4px 22px}
+.d{display:grid;grid-template-columns:104px 38px minmax(0,1fr) 50px;gap:14px;align-items:center;padding:12px 0;border-top:1px solid #f0f0f0}
+.d:first-child{border-top:0}
+.d svg{width:34px;height:34px}
+.tb{height:6px;border-radius:3px;background:#f0f0f0;position:relative}
+.tb i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--blue)}
+.d small{color:var(--mute);font-size:13px}
+h3{font-size:21px;font-weight:600;margin:0 0 14px;letter-spacing:.2px}
+@media(max-width:500px){.d{grid-template-columns:80px 30px minmax(0,1fr) 42px;gap:10px}#days{padding:2px 14px}}
+</style>
+<section class="tile" id="weather"><div class="wrap">
+  <h2>Погода</h2>
+  <p class="tag">Ближайшие 24 часа и неделя вперёд.</p>
+  <div class="wgrid">
+    <div><h3>По часам</h3><div class="hours" id="hours"></div></div>
+    <div><h3>На 7 дней</h3><div id="days"></div></div>
+  </div>
+</div></section>
+
+<style>
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+#map{height:480px;border-radius:18px;background:var(--parch);border:1px solid var(--hair);z-index:1}
+.dl{display:flex;flex-direction:column;gap:8px}
+.dist{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;border:1px solid var(--hair);background:#fff;text-align:left;color:var(--ink);width:100%}
+.dist:hover{border-color:var(--blue)}
+.dist b.n{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;font-size:17px}
+.dist small{display:block;color:var(--mute);font-size:13px}
+.dist em{font-style:normal;font-size:13px;color:var(--mute)}
+.aqmark{border-radius:50%;display:grid!important;place-items:center;font:700 14px system-ui,sans-serif;color:#1d1d1f;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.mapgrid{grid-template-columns:minmax(0,1fr)}#map{height:380px}}
+</style>
+<section class="tile" style="background:var(--parch)" id="air-map"><div class="wrap">
+  <h2 id="mapH">Карта районов</h2>
+  <p class="tag">Индекс AQI в каждом районе города. Нажми на район, чтобы увидеть детали.</p>
+  <div class="mapgrid">
+    <div id="map" role="img" aria-label="Карта районов города"></div>
+    <div class="dl" id="dl"></div>
+  </div>
+  <p class="note">Значения — модельный прогноз CAMS через Open-Meteo с сеткой около 40 км, поэтому между соседними районами разница обычно небольшая. Это не показания уличных датчиков.</p>
+</div></section>
+
+<style>
+.peaks{background:var(--tile);color:#fff}
+.peaks .tag{color:#a1a1a6}
+.pk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:36px}
+.pc{background:#2c2c2e;border-radius:18px;padding:22px}
+.pc span{color:#a1a1a6;font-size:14px}
+.pc b{display:block;font-size:44px;font-weight:600;letter-spacing:-1px;line-height:1.1;margin:6px 0 2px}
+.pc b small{font-size:18px;font-weight:400;color:#a1a1a6;letter-spacing:0}
+.pc div{font-size:15px;color:#d2d2d7}
+.tabs{display:inline-flex;background:#2c2c2e;border-radius:9999px;padding:3px;margin-bottom:18px}
+.tabs button{border:0;background:transparent;color:#d2d2d7;border-radius:9999px;padding:8px 16px;font-size:14px;min-height:38px}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:600}
+.chart{display:flex;align-items:flex-end;gap:3px;height:220px;border-bottom:1px solid #3a3a3c;position:relative}
+.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative}
+.col i{display:block;width:100%;border-radius:4px 4px 0 0;min-height:3px}
+.col.now i{outline:2px solid #fff;outline-offset:1px}
+.col em{font-style:normal;font-size:11px;font-weight:700;color:#fff;margin-bottom:3px}
+.hrs{display:flex;gap:3px;font-size:11px;color:#a1a1a6;margin-top:6px}
+.hrs span{flex:1;text-align:center}
+.legend{font-size:13px;color:#a1a1a6;margin-top:14px}
+@media(max-width:600px){.pk{grid-template-columns:minmax(0,1fr)}.chart{height:170px;gap:1px}.hrs span:nth-child(odd){visibility:hidden}}
+</style>
+<section class="tile peaks"><div class="wrap">
+  <h2>Суточные пики</h2>
+  <p class="tag">Когда сегодня больше всего смога и пыли.</p>
+  <div class="pk">
+    <div class="pc"><span>Пик смога · PM2.5</span><b id="pSmog">--</b><div id="pSmogT"></div></div>
+    <div class="pc"><span>Пик пыли · PM10</span><b id="pDust">--</b><div id="pDustT"></div></div>
+  </div>
+  <div class="tabs" id="tabs" role="group" aria-label="Показатель"></div>
+  <div class="chart" id="chart"></div>
+  <div class="hrs" id="hrs"></div>
+  <div class="legend" id="legend">Цвет столбика — уровень по шкале AQI. Белая рамка — текущий час.</div>
+</div></section>
+
+<style>
+.botw{max-width:760px;margin:0 auto}
+.botw h2,.botw .tag{text-align:center}
+.log{display:flex;flex-direction:column;gap:10px;min-height:200px;max-height:440px;overflow-y:auto;padding:4px 0 12px}
+.m{max-width:88%;padding:12px 16px;border-radius:18px;font-size:16px;white-space:pre-line}
+.m.b{background:var(--parch);align-self:flex-start}
+.m.u{background:var(--blue);color:#fff;align-self:flex-end}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0}
+.chips button{border:1px solid var(--hair);background:#fff;color:var(--ink);border-radius:9999px;padding:9px 15px;font-size:14px;letter-spacing:-.224px;min-height:42px}
+.chips button:hover{border-color:var(--blue);color:var(--blue)}
+.ask{display:flex;gap:8px}
+.ask input{flex:1;height:48px;border-radius:9999px;border:1px solid var(--hair);background:var(--parch);color:var(--ink);padding:0 20px;font-size:16px}
+.pill{height:48px;border:0;border-radius:9999px;background:var(--blue);color:#fff;padding:0 22px;font-size:16px}
+</style>
+<section class="tile" id="assistant"><div class="wrap botw">
+  <h2>Помощник Ауа</h2>
+  <p class="tag">Советы с учётом погоды и воздуха: что надеть, нужна ли маска, когда проветрить.</p>
+  <div class="log" id="log"></div>
+  <div class="chips" id="chips"></div>
+  <form class="ask" id="ask"><input id="msg" placeholder="Например: можно бегать вечером?" aria-label="Вопрос"><button class="pill">Спросить</button></form>
+</div></section>
+
+<style>
+footer{background:var(--parch);color:#424245;font-size:12px;letter-spacing:-.12px;padding:28px 0 44px}
+footer a{color:var(--blue)}
+</style>
+<footer><div class="wrap">EcoBreath · данные: <a href="https://open-meteo.com/">Open-Meteo</a> — погода и <a href="https://open-meteo.com/en/docs/air-quality-api">качество воздуха</a> (модель CAMS, Copernicus). Карта: © <a href="https://www.esri.com/">Esri</a>, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Шкала — US AQI, как в IQAir. Советы помощника — простые подсказки по правилам, не медицинские рекомендации и не официальный прогноз.</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const CITIES={
+ astana:{name:"Астана",c:[51.15,71.45],z:11,d:[["Алматинский",51.140,71.505],["Есильский",51.095,71.415],["Сарыаркинский",51.185,71.395],["Байконыр",51.178,71.465],["Нура",51.065,71.470]]},
+ almaty:{name:"Алматы",c:[43.25,76.90],z:11,d:[["Алатауский",43.285,76.835],["Алмалинский",43.250,76.910],["Ауэзовский",43.225,76.855],["Бостандыкский",43.200,76.925],["Жетысуский",43.290,76.950],["Медеуский",43.235,76.985],["Наурызбайский",43.190,76.790],["Турксибский",43.335,76.955]]},
+ shymkent:{name:"Шымкент",c:[42.33,69.60],z:12,d:[["Абайский",42.335,69.560],["Аль-Фарабийский",42.318,69.600],["Енбекшинский",42.350,69.630],["Каратауский",42.380,69.575],["Туран",42.290,69.650]]}
+};
+const MAIN=["astana","almaty","shymkent"];
+[["karaganda","Караганда",49.8047,73.1094],["aktobe","Актобе",50.2839,57.167],["taraz","Тараз",42.9,71.3667],["pavlodar","Павлодар",52.2873,76.9674],["oskemen","Усть-Каменогорск",49.9483,82.6275],["semey","Семей",50.4111,80.2275],["atyrau","Атырау",47.1167,51.8833],["kostanay","Костанай",53.2144,63.6246],["kyzylorda","Кызылорда",44.8488,65.4823],["oral","Уральск",51.2333,51.3667],["petropavl","Петропавловск",54.8667,69.15],["aktau","Актау",43.65,51.15],["turkistan","Туркестан",43.2973,68.2518],["kokshetau","Кокшетау",53.2833,69.3833],["taldykorgan","Талдыкорган",45.0156,78.3739],["ekibastuz","Экибастуз",51.7298,75.3266],["zhezkazgan","Жезказган",47.7833,67.7]].forEach(([k,n,la,lo])=>{
+  CITIES[k]={name:n,c:[la,lo],z:12,parts:true,d:[["Центр",la,lo],["Север",la+.03,lo],["Юг",la-.03,lo],["Запад",la,lo-.045],["Восток",la,lo+.045]]};
+});
+const LEVELS=[[50,"Хороший","#a8e05f","Воздух чистый. Можно гулять, заниматься спортом и проветривать."],
+ [100,"Умеренный","#fdd64b","Приемлемо. Очень чувствительным людям лучше не перенапрягаться на улице."],
+ [150,"Вреден для чувствительных","#ff9b57","Детям, пожилым и людям с астмой — меньше времени на улице. Окна лучше закрыть."],
+ [200,"Вредный","#fe6a69","Всем лучше сократить время на улице. На улице — маска N95, дома — очиститель воздуха."],
+ [300,"Очень вредный","#a97abc","Избегай улицы. Окна закрыты, маска N95 обязательна, если выходишь."],
+ [9999,"Опасный","#a87383","Оставайся дома, не проветривай, включи очиститель воздуха."]];
+const lv=a=>LEVELS.find(l=>a<=l[0])||LEVELS[5];
+const col=a=>lv(a)[2];
+// AQI-равнозначные пороги (US EPA) для окраски PM
+const pmAqi=(v,bp)=>{for(const [cl,ch,il,ih] of bp){if(v<=ch)return il+(ih-il)*(Math.max(v,cl)-cl)/(ch-cl)}return 400};
+const BP25=[[0,9,0,50],[9.1,35.4,51,100],[35.5,55.4,101,150],[55.5,125.4,151,200],[125.5,225.4,201,300],[225.5,500,301,500]];
+const BP10=[[0,54,0,50],[55,154,51,100],[155,254,101,150],[255,354,151,200],[355,424,201,300],[425,604,301,500]];
+const $=id=>document.getElementById(id);
+const r=Math.round;
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+let W=null,cityName="";
+let cur="astana",DATA=null,metric="aqi",map=null,layer=null,markers=[];
+
+// --- иконки ---
+const SUN='<circle cx="32" cy="32" r="12" fill="#fec50c"/><g stroke="#fec50c" stroke-width="4" stroke-linecap="round"><path d="M32 6v7M32 51v7M6 32h7M51 32h7M13.6 13.6l5 5M45.4 45.4l5 5M13.6 50.4l5-5M45.4 18.6l5-5"/></g>';
+const MOON='<path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#ffe27a"/>';
+const CLOUD=(c="#fff")=>`<path d="M18 48h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3 11 11 0 0 0-1 23z" fill="${c}" stroke="#9fb8c2" stroke-width="2"/>`;
+function icon(code,day=1){
+  let s='';
+  const sm=day?'<g transform="translate(-6,-8) scale(.8)">'+SUN+'</g>':'<g transform="translate(-4,-8) scale(.7)">'+MOON+'</g>';
+  if(code===0) s=day?SUN:MOON;
+  else if(code<=2) s=sm+CLOUD();
+  else if(code===3) s=CLOUD("#e3edf1");
+  else if(code===45||code===48) s=CLOUD("#e3edf1")+'<g stroke="#9fb8c2" stroke-width="3" stroke-linecap="round"><path d="M14 54h36M18 60h28"/></g>';
+  else if((code>=71&&code<=77)||code===85||code===86) s=CLOUD()+'<g fill="#7fc8e0"><circle cx="24" cy="56" r="3"/><circle cx="34" cy="60" r="3"/><circle cx="44" cy="56" r="3"/></g>';
+  else if(code>=95) s=CLOUD("#cfdbe0")+'<path d="M34 46l-7 10h6l-4 8 10-12h-6l4-6z" fill="#fec50c"/>';
+  else s=CLOUD()+'<g stroke="#00a7c4" stroke-width="3" stroke-linecap="round"><path d="M24 52l-3 7M34 52l-3 7M44 52l-3 7"/></g>';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true">${s}</svg>`;
+}
+const DESC={0:"Ясно",1:"Преимущественно ясно",2:"Переменная облачность",3:"Пасмурно",45:"Туман",48:"Изморозь, туман",51:"Лёгкая морось",53:"Морось",55:"Сильная морось",56:"Ледяная морось",57:"Ледяная морось",61:"Небольшой дождь",63:"Дождь",65:"Сильный дождь",66:"Ледяной дождь",67:"Ледяной дождь",71:"Небольшой снег",73:"Снег",75:"Сильный снег",77:"Снежная крупа",80:"Ливень",81:"Ливни",82:"Сильный ливень",85:"Снегопад",86:"Сильный снегопад",95:"Гроза",96:"Гроза с градом",99:"Гроза с градом"};
+const desc=c=>DESC[c]||"—";
+const isSnow=c=>(c>=71&&c<=77)||c===85||c===86;
+const isRain=c=>(c>=51&&c<=67)||(c>=80&&c<=82)||c>=95;
+const _esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const DOW=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+
+// --- мини-ИИ помощник (советы по правилам) ---
+function summaryW(){
+  const c=W.current,d=W.daily;
+  return `Сейчас ${r(c.temperature_2m)}°, ${desc(c.weather_code).toLowerCase()}, ощущается как ${r(c.apparent_temperature)}°.`;
+}
+function clothes(){
+  const f=W.current.apparent_temperature,c=W.current.weather_code,a=[];
+  if(f<=-25)a.push("Очень холодно. Пуховик, термобельё, шапка, шарф на лицо, тёплые варежки. Долго на улице не стой.");
+  else if(f<=-15)a.push("Мороз. Пуховик, тёплая шапка, шарф, перчатки, зимняя обувь.");
+  else if(f<=-5)a.push("Холодно. Зимняя куртка, шапка и перчатки.");
+  else if(f<=5)a.push("Прохладно. Тёплая куртка, лёгкая шапка не помешает.");
+  else if(f<=12)a.push("Свежо. Лёгкая куртка или ветровка, кофта.");
+  else if(f<=20)a.push("Комфортно. Кофта или лёгкая куртка на вечер.");
+  else if(f<=28)a.push("Тепло. Футболка, лёгкие штаны или шорты.");
+  else a.push("Жарко. Лёгкая светлая одежда, головной убор и вода с собой.");
+  if(isRain(c))a.push("Идут осадки — возьми непромокаемую куртку или зонт.");
+  if(isSnow(c))a.push("Снег — нужна обувь, которая не скользит и не промокает.");
+  if(W.current.wind_speed_10m>=8)a.push("Сильный ветер, лучше что-то с капюшоном.");
+  return a.join("\n");
+}
+function umbrella(){
+  const p=W.daily.precipitation_probability_max[0]??0,c=W.current.weather_code;
+  if(isRain(c))return "Да, дождь уже идёт — бери зонт.";
+  if(isSnow(c))return "Сейчас снег. Зонт не обязателен, но капюшон пригодится.";
+  if(p>=60)return `Вероятность осадков сегодня ${p}%. Зонт лучше взять.`;
+  if(p>=30)return `Осадки возможны (${p}%). Можно взять компактный зонт на всякий случай.`;
+  return `Осадков почти не ожидается (${p}%). Зонт не нужен.`;
+}
+function walkW(){
+  const c=W.current,f=c.apparent_temperature,a=[];
+  let ok=true;
+  if(f<=-20){ok=false;a.push("Слишком холодно для долгой прогулки — максимум 15–20 минут.")}
+  if(f>=35){ok=false;a.push("Сильная жара. Лучше гулять утром или вечером, в тени, с водой.")}
+  if(c.weather_code>=95){ok=false;a.push("Гроза — лучше остаться дома.")}
+  if(c.wind_gusts_10m>=15){ok=false;a.push(`Порывы ветра до ${r(c.wind_gusts_10m)} м/с — может быть опасно, особенно в степи и у рекламных щитов.`)}
+  if(isRain(c.weather_code)&&ok)a.push("Можно, но с зонтом.");
+  if(ok&&!a.length)a.push("Отличная погода для прогулки!");
+  if((W.daily.uv_index_max[0]||0)>=6)a.push("УФ высокий — крем от солнца и очки.");
+  return a.join("\n");
+}
+function car(){
+  const c=W.current,a=[];
+  if(isSnow(c.weather_code)||(c.temperature_2m<=1&&c.temperature_2m>=-3))a.push("Возможен гололёд или снег на дороге — снижай скорость, держи дистанцию.");
+  if(c.weather_code===45||c.weather_code===48)a.push("Туман — включи ближний свет и противотуманки.");
+  if(isRain(c.weather_code))a.push("Мокрая дорога, тормозной путь длиннее.");
+  if(c.temperature_2m<=-20)a.push("Сильный мороз — прогрей машину, проверь аккумулятор, залей незамерзайку.");
+  if(c.wind_gusts_10m>=15)a.push("Сильный боковой ветер на трассе — крепче держи руль.");
+  return a.length?a.join("\n"):"Условия для поездки нормальные. Удачной дороги!";
+}
+function sportW(){
+  const f=W.current.apparent_temperature,c=W.current.weather_code;
+  if(c>=95)return "Гроза — тренируйся дома.";
+  if(f<=-15)return "На улице слишком холодно для бега. Лучше зал или домашняя тренировка.";
+  if(f>=30)return "Жарко. Бегай рано утром или вечером, пей много воды.";
+  if(isRain(c)||isSnow(c))return "Осадки — можно, но осторожно, будет скользко. Или выбери зал.";
+  return "Хорошие условия для спорта на улице!";
+}
+function kidsW(){
+  const f=W.current.apparent_temperature;
+  if(f<=-20)return "Для детей слишком холодно гулять долго. Максимум 10–15 минут, щёки можно смазать детским кремом.";
+  if(f>=30)return "Жарко: панамка, вода, гуляйте до 11:00 или после 17:00.";
+  return "Можно гулять. Одевай ребёнка как себя, плюс один слой. "+(isRain(W.current.weather_code)?"Не забудь резиновые сапоги.":"");
+}
+function tomorrow(){
+  const d=W.daily,i=1;
+  return `Завтра: ${desc(d.weather_code[i]).toLowerCase()}, от ${r(d.temperature_2m_min[i])}° до ${r(d.temperature_2m_max[i])}°, осадки ${d.precipitation_probability_max[i]??0}%, ветер до ${r(d.wind_speed_10m_max[i])} м/с.`;
+}
+function week(){
+  const d=W.daily;
+  let wi=1,co=1;for(let i=1;i<7;i++){if(d.temperature_2m_max[i]>d.temperature_2m_max[wi])wi=i;if(d.temperature_2m_min[i]<d.temperature_2m_min[co])co=i}
+  const wet=d.time.map((t,i)=>i).filter(i=>i>0&&(d.precipitation_probability_max[i]??0)>=50);
+  const nm=i=>DOW[new Date(d.time[i]+"T12:00").getDay()];
+  return `Самый тёплый день: ${nm(wi)} (${r(d.temperature_2m_max[wi])}°).\nСамая холодная ночь: ${nm(co)} (${r(d.temperature_2m_min[co])}°).\n`+(wet.length?`Осадки вероятны: ${wet.map(nm).join(", ")}.`:"Сильных осадков на неделе не видно.");
+}
+const TOPICS=[["Нужна маска?",mask,/маск|респират|n95/i],["Проветрить?",windows,/окн|провет|форточ/],["Воздух",airInfo,/воздух|смог|aqi|пыл|загрязн|дым/i],["Что надеть?",clothes,/наде|одет|одеж|носить|куртк/],["Брать зонт?",umbrella,/зонт|дожд|осадк|снег/],["Можно гулять?",walk,/гуля|прогул|выйти|улиц/],["На машине?",car,/машин|авто|дорог|ехать|трасс|гололед|гололёд/],["Спорт",sport,/спорт|бег|трен|велос/],["С ребёнком",kids,/ребен|ребён|детей|детск|дети|малыш/],["Завтра",tomorrow,/завтра/],["Неделя",week,/недел|выходн/]];
+function answer(text){
+  if(!W&&!DATA)return "Данные ещё загружаются, подожди секунду.";if(!W)return DATA?airInfo():"Погода ещё не загрузилась.";
+  const t=text.toLowerCase();
+  const hits=TOPICS.filter(x=>x[2].test(t));
+  if(hits.length)return hits.map(h=>h[1]()).join("\n\n");
+  if(/привет|салем|сәлем|здрав/.test(t))return "Привет! Я Ауа, подскажу по погоде. "+summary();
+  if(/погод|сейчас|как там|темп/.test(t))return summary()+"\n"+umbrella();
+  return "Я понимаю простые вопросы: что надеть, брать ли зонт, нужна ли маска, когда проветрить, можно ли гулять, спорт, машина, погода завтра или на неделю. "+summary();
+}
+function add(text,who){const m=document.createElement("div");m.className="m "+who;m.textContent=text;$("log").appendChild(m);$("log").scrollTop=$("log").scrollHeight;return m}
+function say(text){
+  const m=add("...","b");
+  setTimeout(()=>{m.textContent=text;$("log").scrollTop=$("log").scrollHeight},450);
+}
+function ask(q){add(q,"u");say(answer(q))}
+$("chips").innerHTML=TOPICS.map((t,i)=>`<button type="button" data-i="${i}">${t[0]}</button>`).join('');
+$("chips").onclick=e=>{const b=e.target.closest("button");if(b)ask(TOPICS[b.dataset.i][0])};
+$("ask").onsubmit=e=>{e.preventDefault();const v=$("msg").value.trim();if(!v)return;$("msg").value="";ask(v)};
+
+
+// --- воздух в советах ---
+const AQ=()=>DATA?Math.round(DATA[0].current.us_aqi??0):null;
+function summary(){const a=AQ();return (W?summaryW():"")+(a!=null?` Воздух: AQI ${a}, ${lv(a)[1].toLowerCase()}.`:"")}
+function todayLeft(key){if(!DATA)return[];const h=DATA[0].hourly,cu=DATA[0].current,today=cu.time.slice(0,10),nowH=cu.time.slice(0,13);return h.time.map((t,i)=>i).filter(i=>h.time[i].startsWith(today)&&h.time[i].slice(0,13)>=nowH&&h[key][i]!=null)}
+function mask(){
+  const a=AQ();if(a==null)return "Данные о воздухе ещё не загрузились.";
+  if(a<=100)return `AQI ${a} — маска не нужна.`;
+  if(a<=150)return `AQI ${a}. Детям, пожилым и астматикам лучше надеть маску N95/KN95. Остальным — по желанию.`;
+  return `AQI ${a} — да, маска N95/KN95 всем, кто выходит на улицу. Обычная медицинская маска от смога почти не защищает.`;
+}
+function windows(){
+  const a=AQ();if(a==null)return "Данные о воздухе ещё не загрузились.";
+  const idx=todayLeft("pm2_5"),h=DATA[0].hourly;
+  let best="";if(idx.length>1){const b=idx.reduce((p,i)=>h.pm2_5[i]<h.pm2_5[p]?i:p,idx[0]);best=` Лучшее время сегодня — около ${h.time[b].slice(11,16)} (PM2.5 ≈ ${Math.round(h.pm2_5[b])}).`}
+  if(a<=50)return "Воздух чистый — проветривай смело."+best;
+  if(a<=100)return "Можно проветрить коротко, 5–10 минут."+best;
+  return `Сейчас AQI ${a} — окна лучше держать закрытыми.`+best;
+}
+function airInfo(){
+  const a=AQ();if(a==null)return "Данные о воздухе ещё не загрузились.";
+  const cu=DATA[0].current;
+  return `Воздух: AQI ${a} — ${lv(a)[1].toLowerCase()}. PM2.5 ${Math.round(cu.pm2_5??0)}, PM10 ${Math.round(cu.pm10??0)} мкг/м³.\n${lv(a)[3]}\n${$("pSmogT").textContent?"Пик смога сегодня "+$("pSmogT").textContent.split(" · ")[0]+".":""}`;
+}
+function walk(){
+  const a=AQ();let s=W?walkW():"";
+  if(a!=null){if(a>150)s+=`\nНо воздух плохой (AQI ${a}) — прогулку лучше сократить, на улице маска N95.`;else if(a>100)s+=`\nВоздух средний (AQI ${a}) — чувствительным лучше покороче.`}
+  return s.trim();
+}
+function sport(){
+  const a=AQ();
+  if(a!=null&&a>100)return `AQI ${a} — при нагрузке дышишь в разы глубже, поэтому лучше тренироваться в зале или дома.`;
+  return W?sportW():"Погода ещё не загрузилась.";
+}
+function kids(){
+  const a=AQ();let s=W?kidsW():"";
+  if(a!=null&&a>100)s+=`\nAQI ${a} — для детей это много. Сократи прогулку, окна закрыты.`;
+  return s.trim();
+}
+
+// шкала
+$("bar6").innerHTML=LEVELS.map(l=>`<div style="background:${l[2]}"></div>`).join('')+'<div class="ptr" id="ptr" style="left:0">--</div>';
+$("lbl").innerHTML=LEVELS.map((l,i)=>`<span><b>${i?LEVELS[i-1][0]+1:0}${i<5?"–"+l[0]:"+"}</b>${l[1]}</span>`).join('');
+function ptrPos(a){const i=LEVELS.indexOf(lv(a)),lo=i?LEVELS[i-1][0]:0,hi=i<5?LEVELS[i][0]:500;return (i+Math.min(1,(a-lo)/(hi-lo)))/6*100}
+
+// города
+$("seg").innerHTML=MAIN.map(k=>`<button type="button" data-k="${k}">${CITIES[k].name}</button>`).join('')+`<select id="more" aria-label="Другие города"><option value="">Ещё города</option>${Object.keys(CITIES).filter(k=>!MAIN.includes(k)).sort((a,b)=>CITIES[a].name.localeCompare(CITIES[b].name,"ru")).map(k=>`<option value="${k}">${CITIES[k].name}</option>`).join('')}</select>`;
+function setCity(k){
+  if(!CITIES[k])return;cur=k;W=null;
+  for(const x of $("seg").querySelectorAll("button"))x.setAttribute("aria-pressed",x.dataset.k===k);
+  const mo=$("more");mo.value=MAIN.includes(k)?"":k;mo.classList.toggle("on",!MAIN.includes(k));
+  try{localStorage.setItem("eb_city",k)}catch(_){}
+}
+$("seg").onclick=e=>{const b=e.target.closest("button");if(!b)return;setCity(b.dataset.k);load()};
+$("more").onchange=e=>{if(e.target.value){setCity(e.target.value);load()}};
+{let s0="astana";try{const v=localStorage.getItem("eb_city");if(CITIES[v])s0=v}catch(_){}setCity(s0)}
+
+// метрики графика
+const METRICS={aqi:["AQI","us_aqi",""],pm25:["PM2.5","pm2_5"," мкг/м³"],pm10:["PM10","pm10"," мкг/м³"],dust:["Пыль","dust"," мкг/м³"]};
+$("tabs").innerHTML=Object.entries(METRICS).map(([k,m])=>`<button type="button" data-k="${k}" aria-pressed="${k===metric}">${m[0]}</button>`).join('');
+$("tabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;metric=b.dataset.k;for(const x of $("tabs").children)x.setAttribute("aria-pressed",x===b);drawChart()};
+
+// карта
+if(window.L){
+  map=L.map("map",{scrollWheelZoom:false,attributionControl:true,maxZoom:16});
+  const esri="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/";
+  const base=L.tileLayer(esri+"World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",{maxZoom:16,attribution:"Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap"}).addTo(map);
+  const labels=L.tileLayer(esri+"World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",{maxZoom:16}).addTo(map);
+  let errs=0;base.on("tileerror",()=>{if(++errs===4){map.removeLayer(base);map.removeLayer(labels);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map).bringToBack()}});
+  layer=L.layerGroup().addTo(map);
+}else{$("map").innerHTML='<p style="padding:20px;color:#6e6e73">Карта не загрузилась — проверь интернет.</p>'}
+
+async function load(){
+  const C=CITIES[cur];
+  $("cityName").textContent=C.name;$("mapH").textContent=C.parts?"Карта по частям города":"Карта районов";$("upd").textContent="Загрузка данных...";
+  const pts=[C.c,...C.d.map(d=>[d[1],d[2]])];
+  const url=`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${pts.map(p=>p[0]).join(",")}&longitude=${pts.map(p=>p[1]).join(",")}&current=us_aqi,pm2_5,pm10,dust,nitrogen_dioxide,ozone,carbon_monoxide,sulphur_dioxide&hourly=us_aqi,pm2_5,pm10,dust&timezone=auto&forecast_days=2`;
+  cityName=C.name;loadW(C);
+  try{
+    const res=await fetch(url);if(!res.ok)throw new Error(res.status);
+    let j=await res.json();if(!Array.isArray(j))j=[j];
+    DATA=j;render();if(W)say(`${C.name}: ${summary()}`);
+  }catch(e){console.error("AIRERR",e&&e.stack||e);$("upd").textContent="Не удалось загрузить данные. Проверь интернет и обнови страницу.";$("adv").textContent="Нет данных."}
+}
+
+function render(){
+  const C=CITIES[cur],main=DATA[0],cu=main.current,a=r(cu.us_aqi??0),L0=lv(a);
+  const t=cu.time.slice(11,16);
+  $("upd").textContent=`Обновлено сегодня в ${t} · по местному времени`;
+  $("aqi").textContent=a;$("ring").style.background=L0[2];
+  $("cat").textContent=L0[1];
+  const a25=pmAqi(cu.pm2_5??0,BP25),a10=pmAqi(cu.pm10??0,BP10);
+  $("main").textContent=`Основной загрязнитель: ${a25>=a10?"PM2.5 (смог)":"PM10 (пыль)"}`;
+  $("adv").textContent=L0[3];$("advDot").style.background=L0[2];
+  $("ptr").style.left=ptrPos(a)+"%";$("ptr").textContent=a;
+  const P=[["PM2.5",cu.pm2_5,"мкг/м³",col(pmAqi(cu.pm2_5??0,BP25))],["PM10",cu.pm10,"мкг/м³",col(pmAqi(cu.pm10??0,BP10))],["Пыль",cu.dust,"мкг/м³","#c8b28a"],["NO₂",cu.nitrogen_dioxide,"мкг/м³","#8e8e93"],["O₃",cu.ozone,"мкг/м³","#8e8e93"],["CO",cu.carbon_monoxide,"мкг/м³","#8e8e93"]];
+  $("pols").innerHTML=P.map(p=>`<div class="pol"><span>${p[0]}</span><b>${p[1]==null?"—":r(p[1])}</b> <small>${p[2]}</small><i style="background:${p[3]}"></i></div>`).join('');
+  // районы
+  const ds=C.d.map((d,i)=>({name:d[0],lat:d[1],lon:d[2],x:DATA[i+1]||main})).map(o=>({...o,a:r(o.x.current.us_aqi??0),pm:o.x.current.pm2_5,pm10:o.x.current.pm10}));
+  const sorted=[...ds].sort((p,q)=>q.a-p.a);
+  $("dl").innerHTML=sorted.map(o=>`<button type="button" class="dist" data-n="${esc(o.name)}"><b class="n" style="background:${col(o.a)}">${o.a}</b><span>${esc(o.name)}${C.parts?" города":" район"}<small>${lv(o.a)[1]}</small></span><em>PM2.5 ${o.pm==null?"—":r(o.pm)}</em></button>`).join('');
+  if(map){
+    layer.clearLayers();markers=[];
+    map.setView(C.c,C.z);
+    for(const o of ds){
+      const rad=C.parts?1300:cur==="shymkent"?1800:2600;
+      L.circle([o.lat,o.lon],{radius:rad,color:col(o.a),weight:1,fillColor:col(o.a),fillOpacity:.35}).addTo(layer);
+      const m=L.marker([o.lat,o.lon],{icon:L.divIcon({className:"",html:`<div class="aqmark" style="background:${col(o.a)};width:38px;height:38px">${o.a}</div>`,iconSize:[38,38],iconAnchor:[19,19]}),title:o.name}).addTo(layer);
+      
+      m.bindPopup(`<b>${esc(o.name)}${C.parts?" города":" район"}</b><br>AQI ${o.a} · ${lv(o.a)[1]}<br>PM2.5: ${o.pm==null?"—":r(o.pm)} мкг/м³<br>PM10: ${o.pm10==null?"—":r(o.pm10)} мкг/м³`);
+      markers.push([o.name,m]);
+    }
+    const fit=()=>{map.invalidateSize();map.fitBounds(ds.map(o=>[o.lat,o.lon]),{padding:[50,50]})};fit();setTimeout(fit,80);
+  }
+  $("dl").onclick=e=>{const b=e.target.closest(".dist");if(!b||!map)return;const mk=markers.find(x=>x[0]===b.dataset.n);if(mk){map.setView(mk[1].getLatLng(),13);mk[1].openPopup();$("map").scrollIntoView({behavior:"smooth",block:"center"})}};
+  // пики (сегодня)
+  const h=main.hourly,today=cu.time.slice(0,10);
+  const idx=h.time.map((x,i)=>i).filter(i=>h.time[i].startsWith(today));
+  const peak=key=>idx.reduce((b,i)=>(h[key][i]??-1)>(h[key][b]??-1)?i:b,idx[0]);
+  const ps=peak("pm2_5"),pd=peak("pm10");
+  $("pSmog").innerHTML=`${r(h.pm2_5[ps]??0)} <small>мкг/м³</small>`;
+  $("pSmogT").textContent=`в ${h.time[ps].slice(11,16)} · ${lv(pmAqi(h.pm2_5[ps]??0,BP25))[1].toLowerCase()}`;
+  $("pDust").innerHTML=`${r(h.pm10[pd]??0)} <small>мкг/м³</small>`;
+  $("pDustT").textContent=`в ${h.time[pd].slice(11,16)} · ${lv(pmAqi(h.pm10[pd]??0,BP10))[1].toLowerCase()}`+(h.dust?` · степная пыль до ${r(Math.max(...idx.map(i=>h.dust[i]??0)))} мкг/м³`:"");
+  drawChart();
+}
+
+async function loadW(C){
+  const url=`https://api.open-meteo.com/v1/forecast?latitude=${C.c[0]}&longitude=${C.c[1]}&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&hourly=temperature_2m,precipitation_probability,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max,wind_speed_10m_max&wind_speed_unit=ms&timezone=auto&forecast_days=7`;
+  try{const res=await fetch(url);if(!res.ok)throw 0;W=await res.json();renderW();if(DATA)say(`${C.name}: ${summary()}`)}
+  catch(e){$("wDesc").textContent="Погода не загрузилась"}
+}
+function renderW(){
+  const c=W.current,d=W.daily;
+  $("wIcon").innerHTML=icon(c.weather_code,c.is_day);
+  $("wTemp").textContent=r(c.temperature_2m)+"°";
+  $("wDesc").textContent=desc(c.weather_code);
+  $("wFeels").textContent=`ощущается как ${r(c.apparent_temperature)}° · ${r(d.temperature_2m_max[0])}°/${r(d.temperature_2m_min[0])}°`;
+  $("wSt").innerHTML=`Ветер ${r(c.wind_speed_10m)} м/с<br>Влажность ${c.relative_humidity_2m}%<br>Осадки ${d.precipitation_probability_max[0]??0}%`;
+  const now=W.hourly.time.findIndex(x=>x>=c.time.slice(0,13));
+  const s0=Math.max(0,now);const hs=[];for(let i=s0;i<s0+24&&i<W.hourly.time.length;i++)hs.push(i);
+  $("hours").innerHTML=hs.map(i=>`<div class="h">${W.hourly.time[i].slice(11,16)}${icon(W.hourly.weather_code[i],W.hourly.is_day[i])}<b>${r(W.hourly.temperature_2m[i])}°</b><span class="rain">${W.hourly.precipitation_probability[i]??0}%</span></div>`).join('');
+  const mn=Math.min(...d.temperature_2m_min),mx=Math.max(...d.temperature_2m_max),sp=(mx-mn)||1;
+  $("days").innerHTML=d.time.map((day,i)=>{const dt=new Date(day+"T12:00"),l=(d.temperature_2m_min[i]-mn)/sp*100,w=(d.temperature_2m_max[i]-d.temperature_2m_min[i])/sp*100;
+    return `<div class="d"><div><b>${i===0?"Сегодня":DOW[dt.getDay()]}</b><br><small>${dt.getDate()}.${String(dt.getMonth()+1).padStart(2,"0")} · ${d.precipitation_probability_max[i]??0}%</small></div>${icon(d.weather_code[i])}<div class="tb"><i style="left:${l}%;width:${Math.max(w,4)}%"></i></div><div><b>${r(d.temperature_2m_max[i])}°</b><br><small>${r(d.temperature_2m_min[i])}°</small></div></div>`}).join('');
+}
+
+function drawChart(){
+  if(!DATA)return;
+  const h=DATA[0].hourly,cu=DATA[0].current,today=cu.time.slice(0,10),nowH=cu.time.slice(0,13);
+  const idx=h.time.map((x,i)=>i).filter(i=>h.time[i].startsWith(today));
+  const key=METRICS[metric][1],unit=METRICS[metric][2];
+  const vals=idx.map(i=>h[key]?.[i]??0),mx=Math.max(...vals,1),pi=vals.indexOf(Math.max(...vals));
+  const colorOf=v=>metric==="aqi"?col(v):metric==="pm25"?col(pmAqi(v,BP25)):metric==="pm10"?col(pmAqi(v,BP10)):"#c8b28a";
+  $("chart").innerHTML=idx.map((i,k)=>`<div class="col${h.time[i].startsWith(nowH)?" now":""}${k===pi?" peak":""}" title="${h.time[i].slice(11,16)} — ${r(vals[k])}${unit}">${k===pi?`<em>${r(vals[k])}</em>`:""}<i style="height:${Math.max(2,vals[k]/mx*92)}%;background:${colorOf(vals[k])}"></i></div>`).join('');
+  $("hrs").innerHTML=idx.map(i=>`<span>${+h.time[i].slice(11,13)}</span>`).join('');
+  $("legend").textContent=`${{aqi:"Индекс AQI",pm25:"Смог PM2.5",pm10:"Пыль PM10",dust:"Степная пыль"}[metric]}${unit?", "+unit.trim():""} по часам. Цвет — уровень по шкале AQI, белая рамка — текущий час, число над столбиком — пик дня.`;
+}
+$("chips").innerHTML=TOPICS.map((t,i)=>`<button type="button" data-i="${i}">${t[0]}</button>`).join('');
+$("chips").onclick=e=>{const b=e.target.closest("button");if(b)ask(TOPICS[b.dataset.i][0])};
+$("ask").onsubmit=e=>{e.preventDefault();const v=$("msg").value.trim();if(!v)return;$("msg").value="";ask(v)};
+add("Привет! Я Ауа. Подскажу по погоде и воздуху — выбери город сверху и спроси.","b");
+load();
+}
+</script>
+</body>
+</html>
